@@ -2,6 +2,7 @@ import {Pressable, StatusBar, StyleSheet, Text, View, useColorScheme} from 'reac
 import {NavigationContainer} from '@react-navigation/native';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
+import BootSplash from 'react-native-bootsplash';
 import {LogVisitScreen} from './src/screens/LogVisitScreen';
 import {TodaysVisitsScreen} from './src/screens/TodaysVisitsScreen';
 import {syncService} from './src/sync';
@@ -22,7 +23,7 @@ function App() {
   return (
     <SafeAreaProvider>
       <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
-      <NavigationContainer>
+      <NavigationContainer onReady={() => void BootSplash.hide({fade: true})}>
         <Stack.Navigator>
           <Stack.Screen
             name="Today"
