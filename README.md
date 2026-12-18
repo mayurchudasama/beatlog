@@ -66,4 +66,4 @@ Jest tests cover local persistence, serialized concurrent updates, recovery of v
 
 ## Screen recording
 
-[Add the offline-to-online screen recording link](#).
+[Watch the offline-to-online screen recording](https://drive.google.com/file/d/1I5y_K8F-IZ2B4E-doM7dVRLGZqYNmdiT/view?usp=sharing).
