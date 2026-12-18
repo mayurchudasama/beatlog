@@ -1,11 +1,22 @@
 import {useState} from 'react';
-import {Pressable, ScrollView, StyleSheet, Text, TextInput, View} from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import {v4 as uuidv4} from 'uuid';
+import {SafeAreaView} from 'react-native-safe-area-context';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import type {RootStackParamList} from '../../App';
 import {VISIT_OUTCOMES, type VisitOutcome} from '../models/Visit';
 import {visitRepository} from '../repositories/VisitRepository';
 import {syncService} from '../sync';
+import {theme} from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'LogVisit'>;
 
@@ -55,67 +66,103 @@ export function LogVisitScreen({navigation}: Props) {
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <Text style={styles.label}>Shop name *</Text>
-      <TextInput
-        value={shopName}
-        onChangeText={setShopName}
-        placeholder="Enter shop name"
-        style={styles.input}
-        autoCapitalize="words"
-        returnKeyType="done"
-      />
-      {validationError ? <Text style={styles.validation}>{validationError}</Text> : null}
+    <SafeAreaView edges={['bottom']} style={styles.safeArea}>
+      <KeyboardAvoidingView
+        style={styles.keyboardArea}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled">
+          <Text style={styles.label}>Shop name *</Text>
+          <TextInput
+            value={shopName}
+            onChangeText={setShopName}
+            placeholder="Enter shop name"
+            placeholderTextColor={theme.colors.textMuted}
+            style={styles.input}
+            autoCapitalize="words"
+            returnKeyType="done"
+            accessibilityLabel="Shop name"
+          />
+          {validationError ? <Text style={styles.validation}>{validationError}</Text> : null}
 
-      <Text style={styles.label}>Outcome</Text>
-      <View style={styles.options}>
-        {VISIT_OUTCOMES.map(option => (
+          <Text style={styles.label}>Outcome</Text>
+          <View style={styles.options}>
+            {VISIT_OUTCOMES.map(option => {
+              const colors = theme.colors.outcomes[option];
+              const selected = outcome === option;
+              return (
+                <Pressable
+                  key={option}
+                  onPress={() => setOutcome(option)}
+                  accessibilityRole="radio"
+                  accessibilityLabel={labels[option]}
+                  accessibilityState={{selected}}
+                  style={({pressed}) => [
+                    styles.option,
+                    {borderColor: selected ? colors.accent : theme.colors.border},
+                    selected && {backgroundColor: colors.tint},
+                    pressed && styles.pressed,
+                  ]}>
+                  <Text style={[styles.optionText, {color: colors.text}, selected && styles.selectedOptionText]}>
+                    {labels[option]}{selected ? '  ✓' : ''}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <View style={styles.noteLabelRow}>
+            <Text style={styles.label}>Note (optional)</Text>
+            <Text style={styles.counter}>{note.length}/300</Text>
+          </View>
+          <TextInput
+            value={note}
+            onChangeText={setNote}
+            placeholder="Add a note"
+            placeholderTextColor={theme.colors.textMuted}
+            multiline
+            maxLength={300}
+            textAlignVertical="top"
+            style={[styles.input, styles.note]}
+            accessibilityLabel="Visit note, maximum 300 characters"
+          />
+        </ScrollView>
+        <View style={styles.footer}>
+          {saveError ? <Text style={styles.validation}>{saveError}</Text> : null}
           <Pressable
-            key={option}
-            onPress={() => setOutcome(option)}
-            accessibilityRole="radio"
-            accessibilityState={{selected: outcome === option}}
-            style={[styles.option, outcome === option && styles.selectedOption]}>
-            <Text style={[styles.optionText, outcome === option && styles.selectedOptionText]}>
-              {labels[option]}
-            </Text>
+            onPress={() => void save()}
+            disabled={saving}
+            accessibilityRole="button"
+            accessibilityLabel={saving ? 'Saving visit' : 'Save visit'}
+            style={({pressed}) => [styles.saveButton, saving && styles.disabledButton, pressed && !saving && styles.pressed]}>
+            <Text style={styles.saveButtonText}>{saving ? 'Saving…' : 'Save visit'}</Text>
           </Pressable>
-        ))}
-      </View>
-
-      <Text style={styles.label}>Note (optional)</Text>
-      <TextInput
-        value={note}
-        onChangeText={setNote}
-        placeholder="Add a note"
-        multiline
-        textAlignVertical="top"
-        style={[styles.input, styles.note]}
-      />
-      {saveError ? <Text style={styles.validation}>{saveError}</Text> : null}
-      <Pressable
-        onPress={() => void save()}
-        disabled={saving}
-        accessibilityRole="button"
-        style={[styles.saveButton, saving && styles.disabledButton]}>
-        <Text style={styles.saveButtonText}>{saving ? 'Saving…' : 'Save visit'}</Text>
-      </Pressable>
-    </ScrollView>
+        </View>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  content: {padding: 20, paddingBottom: 40},
-  label: {fontSize: 15, fontWeight: '700', color: '#243B33', marginBottom: 8, marginTop: 18},
-  input: {minHeight: 48, borderWidth: 1, borderColor: '#C9D4CF', borderRadius: 9, paddingHorizontal: 12, backgroundColor: '#FFFFFF', color: '#172A24'},
-  note: {height: 120, paddingTop: 12},
-  options: {gap: 9},
-  option: {paddingHorizontal: 13, paddingVertical: 12, borderRadius: 9, borderWidth: 1, borderColor: '#C9D4CF', backgroundColor: '#FFFFFF'},
-  selectedOption: {borderColor: '#176B58', backgroundColor: '#E4F2ED'},
-  optionText: {color: '#3E514A'},
-  selectedOptionText: {color: '#145541', fontWeight: '700'},
-  validation: {marginTop: 7, color: '#A12C24'},
-  saveButton: {marginTop: 24, minHeight: 50, justifyContent: 'center', alignItems: 'center', borderRadius: 10, backgroundColor: '#176B58'},
+  safeArea: {flex: 1, backgroundColor: theme.colors.background},
+  keyboardArea: {flex: 1},
+  scroll: {flex: 1},
+  content: {flexGrow: 1, paddingHorizontal: theme.spacing.xl, paddingTop: theme.spacing.md, paddingBottom: theme.spacing.lg},
+  label: {fontSize: theme.fontSizes.small, fontWeight: '700', color: theme.colors.text, marginBottom: theme.spacing.sm, marginTop: theme.spacing.lg},
+  input: {minHeight: theme.touchTarget, borderWidth: 1, borderColor: theme.colors.inputBorder, borderRadius: theme.radii.md, paddingHorizontal: theme.spacing.md, backgroundColor: theme.colors.surface, color: theme.colors.text, fontSize: theme.fontSizes.body},
+  noteLabelRow: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'},
+  counter: {marginTop: theme.spacing.lg, marginBottom: theme.spacing.sm, color: theme.colors.textMuted, fontSize: theme.fontSizes.caption},
+  note: {height: theme.touchTarget * 2 + theme.spacing.md, paddingTop: theme.spacing.md},
+  options: {flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: theme.spacing.sm},
+  option: {width: '48%', minHeight: theme.touchTarget + theme.spacing.xl, justifyContent: 'center', paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.sm, borderRadius: theme.radii.md, borderWidth: 2, backgroundColor: theme.colors.surface},
+  optionText: {fontSize: theme.fontSizes.small, fontWeight: '600'},
+  selectedOptionText: {fontWeight: '700'},
+  validation: {marginTop: theme.spacing.sm, color: theme.colors.error, fontSize: theme.fontSizes.small},
+  footer: {paddingHorizontal: theme.spacing.xl, paddingTop: theme.spacing.sm, paddingBottom: theme.spacing.sm, backgroundColor: theme.colors.background},
+  saveButton: {minHeight: theme.touchTarget + theme.spacing.xs, justifyContent: 'center', alignItems: 'center', borderRadius: theme.radii.md, backgroundColor: theme.colors.primary},
   disabledButton: {opacity: 0.6},
-  saveButtonText: {color: '#FFFFFF', fontWeight: '700', fontSize: 16},
+  saveButtonText: {color: theme.colors.surface, fontWeight: '700', fontSize: theme.fontSizes.body},
+  pressed: {opacity: 0.72},
 });

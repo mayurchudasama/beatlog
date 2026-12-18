@@ -13,6 +13,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import type {Visit} from '../models/Visit';
 import {visitRepository, StorageCorruptError} from '../repositories/VisitRepository';
 import {syncService} from '../sync';
+import {theme} from '../theme';
 
 function isToday(dateString: string): boolean {
   const visitDate = new Date(dateString);
@@ -37,6 +38,21 @@ const statusLabels: Record<Visit['syncStatus'], string> = {
   synced: 'Synced',
   failed: 'Failed',
 };
+
+const statusColors = {
+  pending: {dot: theme.colors.pending, tint: theme.colors.pendingTint, text: theme.colors.pending},
+  syncing: {dot: theme.colors.syncing, tint: theme.colors.syncingTint, text: theme.colors.syncing},
+  synced: {dot: theme.colors.success, tint: theme.colors.successTint, text: theme.colors.success},
+  failed: {dot: theme.colors.error, tint: theme.colors.errorTint, text: theme.colors.error},
+} as const;
+
+function todayLabel(): string {
+  return new Date().toLocaleDateString('en-GB', {
+    weekday: 'short',
+    day: '2-digit',
+    month: 'short',
+  });
+}
 
 export function TodaysVisitsScreen({navigation}: any) {
   const insets = useSafeAreaInsets();
@@ -89,40 +105,79 @@ export function TodaysVisitsScreen({navigation}: any) {
     }
   }, [loadVisits]);
 
-  const renderVisit = ({item}: {item: Visit}) => (
-    <View style={styles.card}>
-      <View style={styles.visitHeading}>
-        <Text style={styles.shopName}>{item.shopName}</Text>
-        <Text style={[styles.badge, styles[`badge_${item.syncStatus}`]]}>
-          {statusLabels[item.syncStatus]}
-        </Text>
+  const navigateToForm = () => navigation.navigate('LogVisit');
+  const syncedCount = visits.filter(visit => visit.syncStatus === 'synced').length;
+  const pendingCount = visits.length - syncedCount;
+
+  const renderVisit = ({item}: {item: Visit}) => {
+    const outcomeColor = theme.colors.outcomes[item.outcome];
+    const statusColor = statusColors[item.syncStatus];
+    return (
+      <View style={styles.card}>
+        <View style={[styles.accent, {backgroundColor: outcomeColor.accent}]} />
+        <View style={styles.cardContent}>
+          <Text style={styles.shopName} numberOfLines={1}>{item.shopName}</Text>
+          <View style={styles.detailsRow}>
+            <Text
+              style={[styles.outcomeChip, {backgroundColor: outcomeColor.tint, color: outcomeColor.text}]}
+              numberOfLines={1}>
+              {outcomeLabels[item.outcome]}
+            </Text>
+            <Text style={styles.time}>
+              {new Date(item.createdAt).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'})}
+            </Text>
+          </View>
+          {item.note ? <Text style={styles.notePreview} numberOfLines={1}>{item.note}</Text> : null}
+          <View style={styles.statusRow}>
+            <View style={[styles.statusBadge, {backgroundColor: statusColor.tint}]}>
+              {item.syncStatus === 'syncing' ? (
+                <ActivityIndicator size="small" color={statusColor.dot} style={styles.statusSpinner} />
+              ) : (
+                <View style={[styles.statusDot, {backgroundColor: statusColor.dot}]} />
+              )}
+              <Text style={[styles.statusText, {color: statusColor.text}]}>{statusLabels[item.syncStatus]}</Text>
+            </View>
+            {item.syncStatus === 'failed' ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Retry sync for ${item.shopName}`}
+                onPress={() => void syncService.syncNow()}
+                style={({pressed}) => [styles.retryButton, pressed && styles.pressed]}>
+                <Text style={styles.retryText}>Retry</Text>
+              </Pressable>
+            ) : null}
+          </View>
+          {item.syncStatus === 'failed' && item.lastError ? (
+            <Text style={styles.failureText} numberOfLines={2}>{item.lastError}</Text>
+          ) : null}
+        </View>
       </View>
-      <Text style={styles.detail}>{outcomeLabels[item.outcome]}</Text>
-      <Text style={styles.time}>
-        {new Date(item.createdAt).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'})}
-      </Text>
-      {item.syncStatus === 'failed' && item.lastError ? (
-        <Text style={styles.errorDetail}>{item.lastError}</Text>
-      ) : null}
-    </View>
-  );
+    );
+  };
 
   return (
     <View style={styles.screen}>
-      {offline ? <Text style={styles.offlineBanner}>Offline — visits are saved on this device</Text> : null}
-      <View style={styles.toolbar}>
-        <Text style={styles.heading}>Today</Text>
-        <Pressable accessibilityRole="button" onPress={() => void refresh()} style={styles.syncButton}>
-          <Text style={styles.syncButtonText}>Sync now</Text>
-        </Pressable>
+      {offline ? (
+        <Text style={styles.offlineBanner}>
+          You're offline — visits are saved on this phone and will sync automatically.
+        </Text>
+      ) : null}
+      <View style={styles.summaryStrip}>
+        <SummaryPill label="Total" count={visits.length} />
+        <SummaryPill label="Synced" count={syncedCount} kind="synced" />
+        <SummaryPill label="Pending" count={pendingCount} kind="pending" />
       </View>
       {loading ? (
-        <View style={styles.center}><ActivityIndicator size="large" /></View>
+        <View style={styles.center}><ActivityIndicator size="large" color={theme.colors.primary} /></View>
       ) : error ? (
         <View style={styles.center}>
           <Text style={styles.errorTitle}>Could not load visits</Text>
           <Text style={styles.errorDetail}>{error.message}</Text>
-          <Pressable onPress={() => void loadVisits()} style={styles.primaryButton}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Retry loading visits"
+            onPress={() => void loadVisits()}
+            style={({pressed}) => [styles.primaryButton, pressed && styles.pressed]}>
             <Text style={styles.primaryButtonText}>Retry</Text>
           </Pressable>
         </View>
@@ -133,48 +188,87 @@ export function TodaysVisitsScreen({navigation}: any) {
           renderItem={renderVisit}
           contentContainerStyle={[
             visits.length ? styles.list : styles.emptyList,
-            {paddingBottom: Math.max(insets.bottom, 48) + 96},
+            {paddingBottom: Math.max(insets.bottom, theme.spacing.xxxl * 2) + theme.spacing.xxxl * 3},
           ]}
-          ListEmptyComponent={<Text style={styles.emptyText}>No visits yet today</Text>}
+          ListEmptyComponent={
+            <View style={styles.emptyState}>
+              <Text style={styles.emptyTitle}>No visits yet today</Text>
+              <Text style={styles.emptySubtitle}>Tap Log visit to add your first one</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Log your first visit"
+                onPress={navigateToForm}
+                style={({pressed}) => [styles.emptyButton, pressed && styles.pressed]}>
+                <Text style={styles.emptyButtonText}>Log visit</Text>
+              </Pressable>
+            </View>
+          }
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
         />
       )}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Log visit"
-        onPress={() => navigation.navigate('LogVisit')}
-        style={[styles.fab, {bottom: Math.max(insets.bottom, 48) + 16}]}>
+        onPress={navigateToForm}
+        style={({pressed}) => [
+          styles.fab,
+          {bottom: Math.max(insets.bottom, theme.spacing.xxxl * 2) + theme.spacing.lg},
+          pressed && styles.fabPressed,
+        ]}>
         <Text style={styles.fabText}>+ Log visit</Text>
       </Pressable>
     </View>
   );
 }
 
+function SummaryPill({label, count, kind}: {label: string; count: number; kind?: 'synced' | 'pending'}) {
+  return (
+    <View style={[styles.summaryPill, kind === 'synced' && styles.syncedPill, kind === 'pending' && styles.pendingPill]}>
+      <Text style={styles.summaryLabel}>{label}</Text>
+      <Text style={styles.summaryCount}>{count}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  screen: {flex: 1, backgroundColor: '#F5F7F6'},
-  offlineBanner: {backgroundColor: '#FFF0CF', color: '#624500', padding: 10, textAlign: 'center'},
-  toolbar: {paddingHorizontal: 20, paddingTop: 14, paddingBottom: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'},
-  heading: {fontSize: 24, fontWeight: '700', color: '#172A24'},
-  syncButton: {padding: 10},
-  syncButtonText: {color: '#176B58', fontWeight: '700'},
-  center: {flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24},
-  list: {padding: 16, paddingBottom: 100},
-  emptyList: {flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 70},
-  emptyText: {fontSize: 16, color: '#64716C'},
-  card: {backgroundColor: '#FFFFFF', borderRadius: 12, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: '#E4EAE7'},
-  visitHeading: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8},
-  shopName: {fontSize: 17, fontWeight: '700', color: '#172A24', flexShrink: 1},
-  badge: {overflow: 'hidden', borderRadius: 20, paddingHorizontal: 10, paddingVertical: 5, fontSize: 12, fontWeight: '700'},
-  badge_pending: {backgroundColor: '#FFF0CF', color: '#624500'},
-  badge_syncing: {backgroundColor: '#DCEBFF', color: '#164A80'},
-  badge_synced: {backgroundColor: '#DDF3E8', color: '#17623D'},
-  badge_failed: {backgroundColor: '#FCE2E0', color: '#9B2821'},
-  detail: {marginTop: 9, fontSize: 14, color: '#3E514A'},
-  time: {marginTop: 5, fontSize: 13, color: '#78847F'},
-  errorTitle: {fontSize: 18, fontWeight: '700', color: '#81251F', marginBottom: 8},
-  errorDetail: {marginTop: 6, color: '#81251F'},
-  primaryButton: {marginTop: 16, borderRadius: 9, backgroundColor: '#176B58', paddingHorizontal: 20, paddingVertical: 11},
-  primaryButtonText: {color: '#FFFFFF', fontWeight: '700'},
-  fab: {position: 'absolute', right: 20, bottom: 20, borderRadius: 28, backgroundColor: '#176B58', paddingHorizontal: 20, paddingVertical: 15, elevation: 4},
-  fabText: {color: '#FFFFFF', fontWeight: '700'},
+  screen: {flex: 1, backgroundColor: theme.colors.background},
+  offlineBanner: {minHeight: theme.touchTarget, backgroundColor: theme.colors.offline, color: theme.colors.offlineText, paddingHorizontal: theme.spacing.lg, paddingVertical: theme.spacing.sm, textAlign: 'center', textAlignVertical: 'center', fontSize: theme.fontSizes.small},
+  summaryStrip: {flexDirection: 'row', gap: theme.spacing.sm, paddingHorizontal: theme.spacing.lg, paddingVertical: theme.spacing.md},
+  summaryPill: {minHeight: theme.touchTarget, flex: 1, backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderWidth: 1, borderRadius: theme.radii.md, paddingHorizontal: theme.spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'},
+  syncedPill: {backgroundColor: theme.colors.successTint, borderColor: theme.colors.successTint},
+  pendingPill: {backgroundColor: theme.colors.pendingTint, borderColor: theme.colors.pendingTint},
+  summaryLabel: {fontSize: theme.fontSizes.caption, color: theme.colors.textSecondary, fontWeight: '600'},
+  summaryCount: {fontSize: theme.fontSizes.body, color: theme.colors.text, fontWeight: '700'},
+  center: {flex: 1, justifyContent: 'center', alignItems: 'center', padding: theme.spacing.xxl},
+  list: {padding: theme.spacing.lg},
+  emptyList: {flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: theme.spacing.lg},
+  emptyState: {alignItems: 'center', padding: theme.spacing.xl},
+  emptyTitle: {fontSize: theme.fontSizes.title, fontWeight: '700', color: theme.colors.text, textAlign: 'center'},
+  emptySubtitle: {fontSize: theme.fontSizes.body, color: theme.colors.textSecondary, marginTop: theme.spacing.sm, textAlign: 'center'},
+  emptyButton: {minHeight: theme.touchTarget, justifyContent: 'center', alignItems: 'center', marginTop: theme.spacing.lg, paddingHorizontal: theme.spacing.xl, borderRadius: theme.radii.md, backgroundColor: theme.colors.primary},
+  emptyButtonText: {fontSize: theme.fontSizes.body, color: theme.colors.surface, fontWeight: '700'},
+  card: {flexDirection: 'row', backgroundColor: theme.colors.surface, borderRadius: theme.radii.md, marginBottom: theme.spacing.md, borderWidth: 1, borderColor: theme.colors.border, overflow: 'hidden'},
+  accent: {width: theme.spacing.xs},
+  cardContent: {flex: 1, padding: theme.spacing.lg, gap: theme.spacing.sm},
+  shopName: {fontSize: theme.fontSizes.body, fontWeight: '700', color: theme.colors.text},
+  detailsRow: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: theme.spacing.sm},
+  outcomeChip: {overflow: 'hidden', borderRadius: theme.radii.pill, paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.xs, fontSize: theme.fontSizes.caption, fontWeight: '700', flexShrink: 1},
+  time: {fontSize: theme.fontSizes.small, color: theme.colors.textMuted},
+  notePreview: {fontSize: theme.fontSizes.small, color: theme.colors.textSecondary},
+  statusRow: {minHeight: theme.touchTarget, flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm},
+  statusBadge: {minHeight: theme.touchTarget - theme.spacing.sm, flexDirection: 'row', alignItems: 'center', borderRadius: theme.radii.pill, paddingHorizontal: theme.spacing.md, gap: theme.spacing.sm},
+  statusDot: {width: theme.spacing.sm, height: theme.spacing.sm, borderRadius: theme.radii.pill},
+  statusSpinner: {width: theme.spacing.lg, height: theme.spacing.lg},
+  statusText: {fontSize: theme.fontSizes.caption, fontWeight: '700'},
+  retryButton: {minWidth: theme.touchTarget, minHeight: theme.touchTarget, justifyContent: 'center', paddingHorizontal: theme.spacing.sm},
+  retryText: {fontSize: theme.fontSizes.small, color: theme.colors.error, fontWeight: '700'},
+  failureText: {fontSize: theme.fontSizes.caption, color: theme.colors.error},
+  errorTitle: {fontSize: theme.fontSizes.title, fontWeight: '700', color: theme.colors.error, marginBottom: theme.spacing.sm},
+  errorDetail: {fontSize: theme.fontSizes.small, color: theme.colors.error},
+  primaryButton: {minHeight: theme.touchTarget, justifyContent: 'center', marginTop: theme.spacing.lg, borderRadius: theme.radii.md, backgroundColor: theme.colors.primary, paddingHorizontal: theme.spacing.xl},
+  primaryButtonText: {fontSize: theme.fontSizes.body, color: theme.colors.surface, fontWeight: '700'},
+  fab: {position: 'absolute', right: theme.spacing.xl, borderRadius: theme.radii.pill, backgroundColor: theme.colors.primary, paddingHorizontal: theme.spacing.xl, minHeight: theme.touchTarget + theme.spacing.sm, justifyContent: 'center', elevation: theme.shadow.elevation},
+  fabText: {fontSize: theme.fontSizes.body, color: theme.colors.surface, fontWeight: '700'},
+  fabPressed: {opacity: 0.82, elevation: theme.shadow.elevation / 2},
+  pressed: {opacity: 0.72},
 });
