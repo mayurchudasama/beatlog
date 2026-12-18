@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import type {Visit} from '../models/Visit';
 import {visitRepository, StorageCorruptError} from '../repositories/VisitRepository';
 import {syncService} from '../sync';
@@ -38,6 +39,7 @@ const statusLabels: Record<Visit['syncStatus'], string> = {
 };
 
 export function TodaysVisitsScreen({navigation}: any) {
+  const insets = useSafeAreaInsets();
   const [visits, setVisits] = useState<Visit[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -126,7 +128,10 @@ export function TodaysVisitsScreen({navigation}: any) {
           data={visits}
           keyExtractor={visit => visit.id}
           renderItem={renderVisit}
-          contentContainerStyle={visits.length ? styles.list : styles.emptyList}
+          contentContainerStyle={[
+            visits.length ? styles.list : styles.emptyList,
+            {paddingBottom: Math.max(insets.bottom, 48) + 96},
+          ]}
           ListEmptyComponent={<Text style={styles.emptyText}>No visits yet today</Text>}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
         />
@@ -135,7 +140,7 @@ export function TodaysVisitsScreen({navigation}: any) {
         accessibilityRole="button"
         accessibilityLabel="Log visit"
         onPress={() => navigation.navigate('LogVisit')}
-        style={styles.fab}>
+        style={[styles.fab, {bottom: Math.max(insets.bottom, 48) + 16}]}>
         <Text style={styles.fabText}>+ Log visit</Text>
       </Pressable>
     </View>
