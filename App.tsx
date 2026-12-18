@@ -6,6 +6,8 @@
  */
 
 import { NewAppScreen } from '@react-native/new-app-screen';
+import { syncService } from './src/sync';
+import { useSyncOnReconnect } from './src/sync/useSyncOnReconnect';
 import { StatusBar, StyleSheet, useColorScheme, View } from 'react-native';
 import {
   SafeAreaProvider,
@@ -14,6 +16,7 @@ import {
 
 function App() {
   const isDarkMode = useColorScheme() === 'dark';
+  useSyncOnReconnect(syncService);
 
   return (
     <SafeAreaProvider>
