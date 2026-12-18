@@ -71,6 +71,9 @@ export function TodaysVisitsScreen({navigation}: any) {
 
   useEffect(() => visitRepository.subscribe(() => void loadVisits()), [loadVisits]);
   useEffect(() => {
+    void loadVisits();
+  }, [loadVisits]);
+  useEffect(() => {
     const unsubscribe = NetInfo.addEventListener(state => {
       setOffline(!(state.isConnected && state.isInternetReachable !== false));
     });
