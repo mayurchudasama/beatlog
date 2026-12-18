@@ -1,18 +1,18 @@
-/**
- * Sample React Native App
- * https://github.com/facebook/react-native
- *
- * @format
- */
+import {Pressable, StatusBar, StyleSheet, Text, useColorScheme} from 'react-native';
+import {NavigationContainer} from '@react-navigation/native';
+import {createNativeStackNavigator} from '@react-navigation/native-stack';
+import {SafeAreaProvider} from 'react-native-safe-area-context';
+import {LogVisitScreen} from './src/screens/LogVisitScreen';
+import {TodaysVisitsScreen} from './src/screens/TodaysVisitsScreen';
+import {syncService} from './src/sync';
+import {useSyncOnReconnect} from './src/sync/useSyncOnReconnect';
 
-import { NewAppScreen } from '@react-native/new-app-screen';
-import { syncService } from './src/sync';
-import { useSyncOnReconnect } from './src/sync/useSyncOnReconnect';
-import { StatusBar, StyleSheet, useColorScheme, View } from 'react-native';
-import {
-  SafeAreaProvider,
-  useSafeAreaInsets,
-} from 'react-native-safe-area-context';
+export type RootStackParamList = {
+  Today: undefined;
+  LogVisit: undefined;
+};
+
+const Stack = createNativeStackNavigator<RootStackParamList>();
 
 function App() {
   const isDarkMode = useColorScheme() === 'dark';
@@ -21,28 +21,40 @@ function App() {
   return (
     <SafeAreaProvider>
       <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
-      <AppContent />
+      <NavigationContainer>
+        <Stack.Navigator>
+          <Stack.Screen
+            name="Today"
+            component={TodaysVisitsScreen}
+            options={({navigation}) => ({
+              title: "Today's Visits",
+              headerRight: () => (
+                <StackButton label="Log visit" onPress={() => navigation.navigate('LogVisit')} />
+              ),
+            })}
+          />
+          <Stack.Screen
+            name="LogVisit"
+            component={LogVisitScreen}
+            options={{title: 'Log visit'}}
+          />
+        </Stack.Navigator>
+      </NavigationContainer>
     </SafeAreaProvider>
   );
 }
 
-function AppContent() {
-  const safeAreaInsets = useSafeAreaInsets();
-
+function StackButton({label, onPress}: {label: string; onPress: () => void}) {
   return (
-    <View style={styles.container}>
-      <NewAppScreen
-        templateFileName="App.tsx"
-        safeAreaInsets={safeAreaInsets}
-      />
-    </View>
+    <Pressable onPress={onPress} style={styles.headerButton} accessibilityRole="button">
+      <Text style={styles.headerButtonText}>{label}</Text>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
+  headerButton: {paddingHorizontal: 8, paddingVertical: 6},
+  headerButtonText: {color: '#176B58', fontWeight: '700'},
 });
 
 export default App;

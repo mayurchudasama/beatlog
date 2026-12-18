@@ -16,6 +16,16 @@ jest.mock('@react-native-community/netinfo', () => ({
   __esModule: true,
   default: {addEventListener: jest.fn(() => jest.fn())},
 }));
+jest.mock('@react-navigation/native', () => ({
+  NavigationContainer: ({children}: {children: React.ReactNode}) => children,
+}));
+jest.mock('@react-navigation/native-stack', () => ({
+  createNativeStackNavigator: () => ({
+    Navigator: ({children}: {children: React.ReactNode}) => children,
+    Screen: () => null,
+  }),
+}));
+jest.mock('uuid', () => ({v4: () => 'test-visit-id'}));
 
 import App from '../App';
 

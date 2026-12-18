@@ -18,6 +18,7 @@ export class StorageCorruptError extends Error {
 /** Persists visit mutations through one queue to prevent lost read-modify-write updates. */
 export class VisitRepository {
   private writeQueue: Promise<void> = Promise.resolve();
+  private readonly listeners = new Set<() => void>();
 
   constructor(
     private readonly storage: KeyValueStorage = AsyncStorage,
@@ -26,6 +27,11 @@ export class VisitRepository {
 
   getAll(): Promise<Visit[]> {
     return this.enqueue(() => this.readWithinQueue());
+  }
+
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
   }
 
   save(visit: Visit): Promise<void> {
@@ -92,7 +98,11 @@ export class VisitRepository {
   }
 
   private writeWithinQueue(visits: Visit[]): Promise<void> {
-    return this.storage.setItem(this.storageKey, JSON.stringify(visits));
+    return this.storage
+      .setItem(this.storageKey, JSON.stringify(visits))
+      .then(() => {
+        this.listeners.forEach(listener => listener());
+      });
   }
 }
 
