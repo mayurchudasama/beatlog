@@ -210,17 +210,19 @@ export function TodaysVisitsScreen({navigation}: any) {
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
         />
       )}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Log visit"
-        onPress={navigateToForm}
-        style={({pressed}) => [
-          styles.fab,
-          {bottom: fabBottom},
-          pressed && styles.fabPressed,
-        ]}>
-        <Text style={styles.fabText}>+ Log visit</Text>
-      </Pressable>
+      {visits.length > 0 ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Log visit"
+          onPress={navigateToForm}
+          style={({pressed}) => [
+            styles.fab,
+            {bottom: fabBottom},
+            pressed && styles.fabPressed,
+          ]}>
+          <Text style={styles.fabText}>+ Log visit</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
