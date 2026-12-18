@@ -108,6 +108,8 @@ export function TodaysVisitsScreen({navigation}: any) {
   const navigateToForm = () => navigation.navigate('LogVisit');
   const syncedCount = visits.filter(visit => visit.syncStatus === 'synced').length;
   const pendingCount = visits.length - syncedCount;
+  const fabBottom = Math.max(insets.bottom, theme.spacing.xxxl * 2) + theme.spacing.lg;
+  const listBottomPadding = fabBottom + theme.touchTarget + theme.spacing.xs + theme.spacing.lg;
 
   const renderVisit = ({item}: {item: Visit}) => {
     const outcomeColor = theme.colors.outcomes[item.outcome];
@@ -116,7 +118,28 @@ export function TodaysVisitsScreen({navigation}: any) {
       <View style={styles.card}>
         <View style={[styles.accent, {backgroundColor: outcomeColor.accent}]} />
         <View style={styles.cardContent}>
-          <Text style={styles.shopName} numberOfLines={1}>{item.shopName}</Text>
+          <View style={styles.cardHeader}>
+            <Text style={styles.shopName} numberOfLines={1}>{item.shopName}</Text>
+            <View style={styles.statusActions}>
+              <View style={[styles.statusBadge, {backgroundColor: statusColor.tint}]}>
+                {item.syncStatus === 'syncing' ? (
+                  <ActivityIndicator size="small" color={statusColor.dot} style={styles.statusSpinner} />
+                ) : (
+                  <View style={[styles.statusDot, {backgroundColor: statusColor.dot}]} />
+                )}
+                <Text style={[styles.statusText, {color: statusColor.text}]}>{statusLabels[item.syncStatus]}</Text>
+              </View>
+              {item.syncStatus === 'failed' ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Retry sync for ${item.shopName}`}
+                  onPress={() => void syncService.syncNow()}
+                  style={({pressed}) => [styles.retryButton, pressed && styles.pressed]}>
+                  <Text style={styles.retryText}>Retry</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          </View>
           <View style={styles.detailsRow}>
             <Text
               style={[styles.outcomeChip, {backgroundColor: outcomeColor.tint, color: outcomeColor.text}]}
@@ -128,25 +151,6 @@ export function TodaysVisitsScreen({navigation}: any) {
             </Text>
           </View>
           {item.note ? <Text style={styles.notePreview} numberOfLines={1}>{item.note}</Text> : null}
-          <View style={styles.statusRow}>
-            <View style={[styles.statusBadge, {backgroundColor: statusColor.tint}]}>
-              {item.syncStatus === 'syncing' ? (
-                <ActivityIndicator size="small" color={statusColor.dot} style={styles.statusSpinner} />
-              ) : (
-                <View style={[styles.statusDot, {backgroundColor: statusColor.dot}]} />
-              )}
-              <Text style={[styles.statusText, {color: statusColor.text}]}>{statusLabels[item.syncStatus]}</Text>
-            </View>
-            {item.syncStatus === 'failed' ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Retry sync for ${item.shopName}`}
-                onPress={() => void syncService.syncNow()}
-                style={({pressed}) => [styles.retryButton, pressed && styles.pressed]}>
-                <Text style={styles.retryText}>Retry</Text>
-              </Pressable>
-            ) : null}
-          </View>
           {item.syncStatus === 'failed' && item.lastError ? (
             <Text style={styles.failureText} numberOfLines={2}>{item.lastError}</Text>
           ) : null}
@@ -188,7 +192,7 @@ export function TodaysVisitsScreen({navigation}: any) {
           renderItem={renderVisit}
           contentContainerStyle={[
             visits.length ? styles.list : styles.emptyList,
-            {paddingBottom: Math.max(insets.bottom, theme.spacing.xxxl * 2) + theme.spacing.xxxl * 3},
+            {paddingBottom: listBottomPadding},
           ]}
           ListEmptyComponent={
             <View style={styles.emptyState}>
@@ -212,7 +216,7 @@ export function TodaysVisitsScreen({navigation}: any) {
         onPress={navigateToForm}
         style={({pressed}) => [
           styles.fab,
-          {bottom: Math.max(insets.bottom, theme.spacing.xxxl * 2) + theme.spacing.lg},
+          {bottom: fabBottom},
           pressed && styles.fabPressed,
         ]}>
         <Text style={styles.fabText}>+ Log visit</Text>
@@ -249,17 +253,18 @@ const styles = StyleSheet.create({
   emptyButtonText: {fontSize: theme.fontSizes.body, color: theme.colors.surface, fontWeight: '700'},
   card: {flexDirection: 'row', backgroundColor: theme.colors.surface, borderRadius: theme.radii.md, marginBottom: theme.spacing.md, borderWidth: 1, borderColor: theme.colors.border, overflow: 'hidden'},
   accent: {width: theme.spacing.xs},
-  cardContent: {flex: 1, padding: theme.spacing.lg, gap: theme.spacing.sm},
+  cardContent: {flex: 1, padding: theme.spacing.md, gap: theme.spacing.xs},
+  cardHeader: {minHeight: theme.spacing.xxxl, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: theme.spacing.sm},
+  statusActions: {flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs},
   shopName: {fontSize: theme.fontSizes.body, fontWeight: '700', color: theme.colors.text},
   detailsRow: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: theme.spacing.sm},
   outcomeChip: {overflow: 'hidden', borderRadius: theme.radii.pill, paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.xs, fontSize: theme.fontSizes.caption, fontWeight: '700', flexShrink: 1},
   time: {fontSize: theme.fontSizes.small, color: theme.colors.textMuted},
   notePreview: {fontSize: theme.fontSizes.small, color: theme.colors.textSecondary},
-  statusRow: {minHeight: theme.touchTarget, flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm},
-  statusBadge: {minHeight: theme.touchTarget - theme.spacing.sm, flexDirection: 'row', alignItems: 'center', borderRadius: theme.radii.pill, paddingHorizontal: theme.spacing.md, gap: theme.spacing.sm},
-  statusDot: {width: theme.spacing.sm, height: theme.spacing.sm, borderRadius: theme.radii.pill},
-  statusSpinner: {width: theme.spacing.lg, height: theme.spacing.lg},
-  statusText: {fontSize: theme.fontSizes.caption, fontWeight: '700'},
+  statusBadge: {minHeight: theme.spacing.xxl, flexDirection: 'row', alignItems: 'center', borderRadius: theme.radii.pill, paddingHorizontal: theme.spacing.sm, gap: theme.spacing.xs},
+  statusDot: {width: theme.spacing.xs + 2, height: theme.spacing.xs + 2, borderRadius: theme.radii.pill},
+  statusSpinner: {width: theme.spacing.md, height: theme.spacing.md},
+  statusText: {fontSize: theme.fontSizes.caption - 1, fontWeight: '700'},
   retryButton: {minWidth: theme.touchTarget, minHeight: theme.touchTarget, justifyContent: 'center', paddingHorizontal: theme.spacing.sm},
   retryText: {fontSize: theme.fontSizes.small, color: theme.colors.error, fontWeight: '700'},
   failureText: {fontSize: theme.fontSizes.caption, color: theme.colors.error},
