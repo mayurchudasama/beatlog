@@ -28,6 +28,7 @@ export class SyncService {
   private inFlight?: Promise<void>;
   private rerunRequested = false;
   private started = false;
+  private online = true;
   private readonly retryTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private readonly retryAt = new Map<string, number>();
 
@@ -44,6 +45,10 @@ export class SyncService {
       await this.repository.resetSyncingToPending();
     }
     await this.syncNow();
+  }
+
+  setOnline(online: boolean): void {
+    this.online = online;
   }
 
   syncNow(): Promise<void> {
@@ -65,6 +70,9 @@ export class SyncService {
   }
 
   private async syncAvailable(): Promise<void> {
+    if (!this.online) {
+      return;
+    }
     const visits = await this.repository.getAll();
     for (const visit of visits) {
       if (visit.syncStatus !== 'pending' && visit.syncStatus !== 'failed') {

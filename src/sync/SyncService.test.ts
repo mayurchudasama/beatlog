@@ -77,6 +77,23 @@ describe('SyncService', () => {
     expect(api.receivedIds).toEqual(['visit-1']);
   });
 
+  it('keeps offline visits pending and syncs them after reconnect', async () => {
+    const repository = new MemoryRepository();
+    repository.visits = [makeVisit()];
+    const send = jest.fn().mockResolvedValue(undefined);
+    const service = new SyncService(repository, {send});
+
+    service.setOnline(false);
+    await service.start();
+    expect(send).not.toHaveBeenCalled();
+    expect(repository.visits[0].syncStatus).toBe('pending');
+
+    service.setOnline(true);
+    await service.syncNow();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(repository.visits[0].syncStatus).toBe('synced');
+  });
+
   it('runs only one sync pass for concurrent triggers', async () => {
     const repository = new MemoryRepository();
     repository.visits = [makeVisit()];
