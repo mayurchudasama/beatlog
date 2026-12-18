@@ -8,6 +8,13 @@ export interface KeyValueStorage {
 
 const VISITS_STORAGE_KEY = '@field-visits/visits-v1';
 
+export class StorageCorruptError extends Error {
+  constructor(message = 'Saved visits data is invalid or corrupted.') {
+    super(message);
+    this.name = 'StorageCorruptError';
+  }
+}
+
 /** Persists visit mutations through one queue to prevent lost read-modify-write updates. */
 export class VisitRepository {
   private writeQueue: Promise<void> = Promise.resolve();
@@ -17,12 +24,8 @@ export class VisitRepository {
     private readonly storageKey = VISITS_STORAGE_KEY,
   ) {}
 
-  async getAll(): Promise<Visit[]> {
-    const serialized = await this.storage.getItem(this.storageKey);
-    if (serialized === null) {
-      return [];
-    }
-    return JSON.parse(serialized) as Visit[];
+  getAll(): Promise<Visit[]> {
+    return this.enqueue(() => this.readWithinQueue());
   }
 
   save(visit: Visit): Promise<void> {
@@ -78,10 +81,19 @@ export class VisitRepository {
 
   private async readWithinQueue(): Promise<Visit[]> {
     const serialized = await this.storage.getItem(this.storageKey);
-    return serialized === null ? [] : (JSON.parse(serialized) as Visit[]);
+    if (serialized === null) {
+      return [];
+    }
+    try {
+      return JSON.parse(serialized) as Visit[];
+    } catch {
+      throw new StorageCorruptError();
+    }
   }
 
   private writeWithinQueue(visits: Visit[]): Promise<void> {
     return this.storage.setItem(this.storageKey, JSON.stringify(visits));
   }
 }
+
+export const visitRepository = new VisitRepository();

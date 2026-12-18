@@ -8,7 +8,11 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   },
 }));
 
-import { VisitRepository, type KeyValueStorage } from './VisitRepository';
+import {
+  StorageCorruptError,
+  VisitRepository,
+  type KeyValueStorage,
+} from './VisitRepository';
 
 class MemoryStorage implements KeyValueStorage {
   value: string | null = null;
@@ -43,6 +47,14 @@ describe('VisitRepository', () => {
 
     expect(await repository.getAll()).toEqual([visit]);
     expect(storage.value).toContain('visit-1');
+  });
+
+  it('throws StorageCorruptError when stored JSON is malformed', async () => {
+    const storage = new MemoryStorage();
+    storage.value = '{not valid json';
+    const repository = new VisitRepository(storage);
+
+    await expect(repository.getAll()).rejects.toBeInstanceOf(StorageCorruptError);
   });
 
   it('resets visits left syncing when the app starts', async () => {
