@@ -2,7 +2,7 @@
 
 An offline-first visit logger for field sales agents on their daily beat.
 
-FieldVisits is a bare React Native CLI app for field agents to log shop visits when connectivity is unreliable. Visits are saved on the device first, shown with their sync state, and sent to a small in-app API stub when the device is online. The app includes today's visit list, a visit form, local persistence, retry behavior, and Android-first navigation with iOS project support.
+BeatLog is a bare React Native CLI app for field agents to log shop visits when connectivity is unreliable. Visits are saved on the device first, shown with their sync state, and sent to a small in-app API stub when the device is online. The app includes today's visit list, a visit form, local persistence, retry behavior, and Android-first navigation with iOS project support.
 
 ## How offline sync works
 
